@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — My Restaurant</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════
+       🔝 ADMIN HEADER
+       ═══════════════════════════════════ -->
+  <header class="header">
+    <div class="header-inner">
+      <div>
+        <h1><span class="emoji">🛠️</span> Admin Panel</h1>
+        <div class="header-subtitle">Manage Your Menu</div>
+      </div>
+      <div class="header-right">
+        <a href="/" class="admin-link">🌐 View Site</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="admin-container">
+
+    <!-- ═══════════════════════════════════
+         ➕ ADD / EDIT ITEM FORM
+         ═══════════════════════════════════ -->
+    <div class="admin-form-card">
+      <h3 id="formTitle">➕ Add New Item</h3>
+      <form id="itemForm" enctype="multipart/form-data">
+        <div class="form-grid">
+          <!-- Hidden field for editing -->
+          <input type="hidden" id="editId" value="">
+
+          <div class="form-group">
+            <label for="itemName">Item Name</label>
+            <input type="text" id="itemName" placeholder="e.g. Chicken Burger" required>
+          </div>
+
+          <div class="form-group">
+            <label for="itemPrice">Price (Rs.)</label>
+            <input type="number" id="itemPrice" placeholder="e.g. 550" min="1" required>
+          </div>
+
+          <div class="form-group">
+            <label for="itemCategory">Category</label>
+            <input type="text" id="itemCategory" placeholder="e.g. Burgers, Pizza, Drinks" value="General">
+          </div>
+
+          <div class="form-group">
+            <label for="itemImage">Image</label>
+            <input type="file" id="itemImage" accept="image/*">
+          </div>
+
+          <!-- Image Preview -->
+          <div class="form-group full" id="imagePreviewWrap" style="display:none;">
+            <label>Preview</label>
+            <img id="imagePreview" src="" alt="Preview" style="max-width:200px; border-radius:12px; margin-top:4px;">
+          </div>
+
+          <button type="submit" class="admin-submit-btn" id="submitBtn">➕ Add Item</button>
+          <button type="button" class="admin-cancel-btn" id="cancelBtn" onclick="cancelEdit()">Cancel Edit</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         📋 EXISTING ITEMS LIST
+         ═══════════════════════════════════ -->
+    <div class="admin-items-list">
+      <h3>📋 Menu Items <span id="itemCount" style="font-weight:400; font-size:0.9rem; color:#6b7280;"></span></h3>
+      <div id="adminItemsList">
+        <div class="loading">
+          <div class="spinner"></div>
+          <p>Loading items...</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 🔔 Toast Notifications -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ═══════════════════════════════════
+       📝 ADMIN PANEL SCRIPT
+       ═══════════════════════════════════ -->
+  <script>
+    // ═══════════════════════════════════════
+    // 🚀 ADMIN PANEL JAVASCRIPT
+    // ═══════════════════════════════════════
+
+    let editingId = null; // Track if we're editing an item
+
+    // --- On Page Load ---
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAdminItems();
+      setupForm();
+      setupImagePreview();
+    });
+
+    // ═══════════════════════════════════════
+    // 📡 LOAD ALL ITEMS
+    // ═══════════════════════════════════════
+    async function loadAdminItems() {
+      const container = document.getElementById('adminItemsList');
+      const countEl = document.getElementById('itemCount');
+
+      try {
+        const res = await fetch('/api/items');
+        const items = await res.json();
+
+        countEl.textContent = `(${items.length} items)`;
+
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="no-items">
+              <div class="no-icon">📭</div>
+              <p>No items yet. Add your first item above!</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = items.map(item => `
+          <div class="admin-item" id="admin-item-${item.id}">
+            <img src="${item.image}" alt="${item.name}"
+                 onerror="this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop'">
+            <div class="admin-item-info">
+              <div class="item-name">${item.name}</div>
+              <div class="item-category">${item.category}</div>
+              <div class="item-price">Rs. ${item.price.toLocaleString()}</div>
+            </div>
+            <div class="admin-item-actions">
+              <button class="edit-btn" onclick="startEdit(${item.id})">✏️ Edit</button>
+              <button class="delete-btn" onclick="deleteItem(${item.id}, '${item.name.replace(/'/g, "\\'")}')">🗑️ Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+      } catch (error) {
+        console.error('Error loading items:', error);
+        container.innerHTML = `
+          <div class="no-items">
+            <div class="no-icon">⚠️</div>
+            <p>Failed to load items. Is the server running?</p>
+          </div>
+        `;
+      }
+    }
+
+    // ═══════════════════════════════════════
+    // 📝 FORM SETUP & SUBMISSION
+    // ═══════════════════════════════════════
+    function setupForm() {
+      const form = document.getElementById('itemForm');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = new FormData();
+        formData.append('name', document.getElementById('itemName').value.trim());
+        formData.append('price', document.getElementById('itemPrice').value);
+        formData.append('category', document.getElementById('itemCategory').value.trim() || 'General');
+
+        const imageFile = document.getElementById('itemImage').files[0];
+        if (imageFile) {
+          formData.append('image', imageFile);
+        }
+
+        try {
+          let url, method;
+
+          if (editingId) {
+            // UPDATE existing item
+            url = `/api/items/${editingId}`;
+            method = 'PUT';
+          } else {
+            // ADD new item
+            url = '/api/items';
+            method = 'POST';
+          }
+
+          const res = await fetch(url, {
+            method: method,
+            body: formData
+          });
+
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || 'Failed to save');
+          }
+
+          const savedItem = await res.json();
+
+          if (editingId) {
+            showToast(`"${savedItem.name}" updated successfully!`, 'success');
+          } else {
+            showToast(`"${savedItem.name}" added successfully!`, 'success');
+          }
+
+          // Reset form and reload list
+          resetForm();
+          loadAdminItems();
+
+        } catch (error) {
+          console.error('Error saving item:', error);
+          showToast(error.message || 'Failed to save item!', 'error');
+        }
+      });
+    }
+
+    // ═══════════════════════════════════════
+    // ✏️ EDIT ITEM
+    // ═══════════════════════════════════════
+    async function startEdit(id) {
+      try {
+        const res = await fetch(`/api/items/${id}`);
+        const item = await res.json();
+
+        // Fill form with item data
+        editingId = id;
+        document.getElementById('editId').value = id;
+        document.getElementById('itemName').value = item.name;
+        document.getElementById('itemPrice').value = item.price;
+        document.getElementById('itemCategory').value = item.category;
+
+        // Show current image preview
+        document.getElementById('imagePreview').src = item.image;
+        document.getElementById('imagePreviewWrap').style.display = 'block';
+
+        // Update UI
+        document.getElementById('formTitle').textContent = '✏️ Edit Item';
+        document.getElementById('submitBtn').textContent = '💾 Update Item';
+        document.getElementById('cancelBtn').style.display = 'block';
+
+        // Scroll to form
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        // Highlight the item being edited
+        document.querySelectorAll('.admin-item').forEach(el => {
+          el.style.background = '';
+        });
+        const itemEl = document.getElementById(`admin-item-${id}`);
+        if (itemEl) {
+          itemEl.style.background = '#fef3c7';
+        }
+
+      } catch (error) {
+        console.error('Error loading item for edit:', error);
+        showToast('Failed to load item data!', 'error');
+      }
+    }
+
+    // Cancel editing
+    function cancelEdit() {
+      resetForm();
+      // Remove highlight
+      document.querySelectorAll('.admin-item').forEach(el => {
+        el.style.background = '';
+      });
+    }
+
+    // Reset the form to "Add" mode
+    function resetForm() {
+      editingId = null;
+      document.getElementById('itemForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('itemCategory').value = 'General';
+      document.getElementById('formTitle').textContent = '➕ Add New Item';
+      document.getElementById('submitBtn').textContent = '➕ Add Item';
+      document.getElementById('cancelBtn').style.display = 'none';
+      document.getElementById('imagePreviewWrap').style.display = 'none';
+    }
+
+    // ═══════════════════════════════════════
+    // 🗑️ DELETE ITEM
+    // ═══════════════════════════════════════
+    async function deleteItem(id, name) {
+      if (!confirm(`Are you sure you want to delete "${name}"?`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/items/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (!res.ok) throw new Error('Failed to delete');
+
+        showToast(`"${name}" deleted successfully!`, 'success');
+
+        // If we were editing this item, reset the form
+        if (editingId === id) {
+          resetForm();
+        }
+
+        loadAdminItems();
+
+      } catch (error) {
+        console.error('Error deleting item:', error);
+        showToast('Failed to delete item!', 'error');
+      }
+    }
+
+    // ═══════════════════════════════════════
+    // 🖼️ IMAGE PREVIEW
+    // ═══════════════════════════════════════
+    function setupImagePreview() {
+      const fileInput = document.getElementById('itemImage');
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            document.getElementById('imagePreview').src = ev.target.result;
+            document.getElementById('imagePreviewWrap').style.display = 'block';
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+
+    // ═══════════════════════════════════════
+    // 🔔 TOAST NOTIFICATIONS
+    // ═══════════════════════════════════════
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+
+      const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+      toast.innerHTML = `${icons[type] || ''} ${message}`;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

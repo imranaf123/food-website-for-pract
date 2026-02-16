@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Restaurant — Delicious Food Delivered</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Favicon emoji -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍔</text></svg>">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════
+       🔝 HEADER / NAVIGATION
+       ═══════════════════════════════════ -->
+  <header class="header">
+    <div class="header-inner">
+      <div>
+        <h1><span class="emoji">🍔</span> My Restaurant</h1>
+        <div class="header-subtitle">Freshly Made • Fast Delivery</div>
+      </div>
+      <div class="header-right">
+        <a href="/admin" class="admin-link">🛠️ Admin</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════
+       🏠 HERO BANNER
+       ═══════════════════════════════════ -->
+  <section class="hero">
+    <h2>Craving Something Delicious?</h2>
+    <p>Browse our menu and order via WhatsApp — it's that simple!</p>
+  </section>
+
+  <!-- ═══════════════════════════════════
+       🏷️ CATEGORY FILTER BUTTONS
+       ═══════════════════════════════════ -->
+  <div class="category-filter" id="categoryFilter">
+    <!-- Filled dynamically by JavaScript -->
+  </div>
+
+  <!-- ═══════════════════════════════════
+       🍔 MENU SECTION
+       ═══════════════════════════════════ -->
+  <main class="menu-section">
+    <h2 class="section-title">🔥 Our Menu</h2>
+    <div class="menu-grid" id="menuGrid">
+      <!-- Food cards loaded dynamically from /api/items -->
+      <div class="loading" style="grid-column: 1/-1;">
+        <div class="spinner"></div>
+        <p>Loading menu...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════
+       🛒 FLOATING CART BUTTON
+       ═══════════════════════════════════ -->
+  <button class="cart-float-btn" id="cartFloatBtn" title="Open Cart">
+    🛒
+    <span class="badge" id="cartBadge" style="display:none;">0</span>
+  </button>
+
+  <!-- ═══════════════════════════════════
+       🛒 CART OVERLAY + SLIDE PANEL
+       ═══════════════════════════════════ -->
+  <div class="cart-overlay" id="cartOverlay"></div>
+
+  <div class="cart-panel" id="cartPanel">
+    <!-- Cart Header -->
+    <div class="cart-header">
+      <h3>🛒 Your Cart</h3>
+      <button class="cart-close" id="cartCloseBtn">✕</button>
+    </div>
+
+    <!-- Cart Body (items list) -->
+    <div class="cart-body" id="cartBody">
+      <div class="cart-empty">
+        <div class="empty-icon">🛒</div>
+        <p>Your cart is empty</p>
+        <p style="font-size:0.85rem; margin-top:4px; opacity:0.7;">Add some delicious items!</p>
+      </div>
+    </div>
+
+    <!-- Cart Footer (total + order) -->
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total:</span>
+        <span class="total-amount" id="cartTotal">Rs. 0</span>
+      </div>
+      <input type="text" id="customerName" placeholder="👤 Your Name" required>
+      <input type="tel" id="customerPhone" placeholder="📞 Your Phone Number" required>
+      <button class="whatsapp-btn" id="whatsappBtn" onclick="sendWhatsAppOrder()" disabled>
+        💬 Order via WhatsApp
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════
+       📱 FOOTER
+       ═══════════════════════════════════ -->
+  <footer class="footer">
+    <p>© 2025 <strong>My Restaurant</strong> — All rights reserved.</p>
+    <p style="margin-top:4px; font-size:0.8rem;">Made with ❤️ for delicious food lovers</p>
+  </footer>
+
+  <!-- 🔔 Toast Notifications Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- 📝 Main Client Script -->
+  <script src="script.js"></script>
+</body>
+</html>
